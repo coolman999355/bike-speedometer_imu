@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>BikeSpeed — BLE Dashboard</title>
+<style>
+:root{
+  color-scheme:dark;--bg:#080e19;--panel:#111b2b;--panel2:#162338;--line:#26364d;
+  --text:#edf4ff;--muted:#91a3bc;--accent:#63e6be;--blue:#7aa8ff;--red:#ff7885;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#1b3150 0,transparent 48%),var(--bg);
+  color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit}
+.wrap{width:min(1100px,calc(100% - 32px));margin:0 auto;padding:28px 0 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#173e43,#1b675e);color:var(--accent);font-size:22px}
+h1{font-size:20px;letter-spacing:.02em;margin:0}
+.sub{font-size:12px;color:var(--muted)}
+.status{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12px;background:#101a29}
+.dot{width:8px;height:8px;border-radius:50%;background:#78869a;box-shadow:0 0 0 3px #78869a22}
+.status.connected{color:var(--accent);border-color:#2d6659}
+.status.connected .dot{background:var(--accent);box-shadow:0 0 0 3px #63e6be22}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px}
+.panel{background:linear-gradient(155deg,#142136,#0e1726);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 16px 45px #0003}
+.hero{min-height:320px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:300px;height:300px;border-radius:50%;border:1px solid #63e6be16;right:-90px;bottom:-160px;box-shadow:0 0 0 28px #63e6be08,0 0 0 58px #63e6be05;pointer-events:none}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.speedline{display:flex;align-items:baseline;gap:12px;margin:22px 0 8px}
+.speed{font-size:clamp(76px,12vw,126px);font-weight:750;line-height:.95;letter-spacing:-.075em;font-variant-numeric:tabular-nums}
+.unit{font-size:19px;color:var(--muted);font-weight:600}
+.livehint{color:var(--muted);font-size:13px}
+.hero-bottom{display:flex;align-items:center;justify-content:space-between;gap:14px;z-index:1}
+.pill{padding:7px 11px;border-radius:999px;background:#1b2b40;color:#b8c9df;font-size:12px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:#0e1828;border:1px solid #24344a;border-radius:16px;padding:17px;min-height:118px}
+.stat .value{font-size:clamp(24px,4vw,34px);font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin-top:12px;white-space:nowrap}
+.stat .unit-small{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:0}
+.controls{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel h2{font-size:15px;margin:0 0 16px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;transition:transform .12s,filter .12s}
+button:hover{filter:brightness(1.08)}button:active{transform:scale(.98)}button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--accent);color:#06251f}.secondary{background:#22334b;color:#e7f0ff;border:1px solid #344962}
+.danger{background:#3a202b;color:#ffb6bf;border:1px solid #693342}
+.field{display:flex;align-items:center;gap:9px;margin-top:12px}
+input{width:100%;min-width:0;background:#0a1422;border:1px solid #34465e;border-radius:11px;padding:11px 12px;color:var(--text);outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #63e6be19}
+.field span{color:var(--muted);font-size:13px;white-space:nowrap}
+.note{color:var(--muted);font-size:12px;margin:12px 0 0}
+.message{margin-top:18px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:#0d1726;color:var(--muted);font-size:13px;min-height:45px}
+.message.error{color:#ffadb6;border-color:#663440}.message.good{color:var(--accent);border-color:#2d6659}
+footer{margin-top:18px;text-align:center;color:#71839b;font-size:11px}
+@media(max-width:760px){.grid,.controls{grid-template-columns:1fr}.hero{min-height:280px}.wrap{width:min(100% - 22px,600px);padding-top:18px}.panel{padding:18px}header{align-items:flex-start}.stats{gap:9px}.stat{padding:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">↗</div>
+      <div><h1>BIKESPEED</h1><div class="sub">Wireless bicycle telemetry</div></div>
+    </div>
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Disconnected</span></div>
+  </header>
+
+  <main>
+    <section class="grid">
+      <div class="panel hero">
+        <div>
+          <div class="eyebrow">Current speed</div>
+          <div class="speedline"><div class="speed" id="speed">0.0</div><div class="unit">km/h</div></div>
+          <div class="livehint" id="liveHint">Connect to your Pico W to receive live readings.</div>
+        </div>
+        <div class="hero-bottom">
+          <span class="pill" id="deviceName">No device connected</span>
+          <span class="pill">LIVE TELEMETRY</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="eyebrow" style="margin-bottom:14px">Ride data</div>
+        <div class="stats">
+          <div class="stat"><div class="eyebrow">Cadence / RPM</div><div class="value"><span id="rpm">0.0</span> <span class="unit-small">rpm</span></div></div>
+          <div class="stat"><div class="eyebrow">Distance</div><div class="value"><span id="distance">0.000</span> <span class="unit-small">km</span></div></div>
+          <div class="stat"><div class="eyebrow">Total rotations</div><div class="value" id="rotations">0.00</div></div>
+          <div class="stat"><div class="eyebrow">Completed turns</div><div class="value" id="completed">0</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="panel">
+        <h2>Bluetooth connection</h2>
+        <div class="row">
+          <button class="primary" id="connectBtn">Connect to Pico W</button>
+          <button class="secondary" id="disconnectBtn" disabled>Disconnect</button>
+        </div>
+        <p class="note">Choose <b>BikeSpeedometer</b> in the browser's Bluetooth picker. The browser requires a button click to grant device access.</p>
+        <div class="message" id="message" role="status">Ready. Make sure your Pico W is powered on and advertising.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Wheel configuration</h2>
+        <label class="eyebrow" for="circumference">Wheel circumference</label>
+        <div class="field">
+          <input id="circumference" type="number" min="0.5" max="4" step="0.001" value="2.199">
+          <span>metres</span>
+          <button class="secondary" id="applyBtn" disabled>Apply</button>
+        </div>
+        <p class="note">Sends the circumference to the Pico W. Allowed range: 0.5–4.0 m.</p>
+        <div class="row" style="margin-top:18px">
+          <button class="danger" id="resetBtn" disabled>Reset distance</button>
+        </div>
+        <p class="note">Reset sends the <code>R</code> command to the Pico W.</p>
+      </div>
+    </section>
+  </main>
+  <footer>BikeSpeed BLE Dashboard · Data is received directly from your Pico W.</footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const SERVICE_UUID = "12345678-1234-5678-1234-56789abcdef0";
+  const TX_UUID = "12345678-1234-5678-1234-56789abcdef1";
+  const RX_UUID = "12345678-1234-5678-1234-56789abcdef2";
+
+  const $ = id => document.getElementById(id);
+  let device = null;
+  let server = null;
+  let txCharacteristic = null;
+  let rxCharacteristic = null;
+
+  function setMessage(message, kind = "") {
+    $("message").textContent = message;
+    $("message").className = "message" + (kind ? " " + kind : "");
+  }
+
+  function setConnected(connected) {
+    $("status").classList.toggle("connected", connected);
+    $("statusText").textContent = connected ? "Connected" : "Disconnected";
+    $("connectBtn").disabled = connected;
+    $("disconnectBtn").disabled = !connected;
+    $("applyBtn").disabled = !connected;
+    $("resetBtn").disabled = !connected;
+    $("deviceName").textContent = connected && device ? device.name || "BikeSpeedometer" : "No device connected";
+    $("liveHint").textContent = connected ? "Receiving measurements from your Pico W." : "Connect to your Pico W to receive live readings.";
+  }
+
+  function disconnect() {
+    if (device && device.gatt && device.gatt.connected) {
+      device.gatt.disconnect();
+    } else {
+      clearConnection();
+    }
+  }
+
+  function clearConnection() {
+    device = null;
+    server = null;
+    txCharacteristic = null;
+    rxCharacteristic = null;
+    setConnected(false);
+  }
+
+  function handleNotification(event) {
+    const data = event.target.value;
+    if (data.byteLength !== 20) {
+      setMessage(`Received ${data.byteLength} bytes; expected 20. Check the Pico packet format.`, "error");
+      return;
+    }
+
+    const rpm = data.getFloat32(0, true);
+    const speed = data.getFloat32(4, true);
+    const distanceM = data.getFloat32(8, true);
+    const totalRotations = data.getFloat32(12, true);
+    const completedRotations = data.getUint32(16, true);
+
+    if (![rpm, speed, distanceM, totalRotations].every(Number.isFinite)) {
+      setMessage("Received invalid numeric data from the Pico W.", "error");
+      return;
+    }
+
+    $("speed").textContent = Math.max(0, speed).toFixed(1);
+    $("rpm").textContent = Math.max(0, rpm).toFixed(1);
+    $("distance").textContent = (Math.max(0, distanceM) / 1000).toFixed(3);
+    $("rotations").textContent = Math.max(0, totalRotations).toFixed(2);
+    $("completed").textContent = completedRotations.toLocaleString();
+    setMessage("Live data received successfully.", "good");
+  }
+
+  async function connect() {
+    if (!("bluetooth" in navigator)) {
+      setMessage("Web Bluetooth is unavailable in this browser. Open this page in a recent version of Edge.", "error");
+      return;
+    }
+
+    try {
+      $("connectBtn").disabled = true;
+      setMessage("Searching for BikeSpeedometer…");
+
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ name: "BikeSpeedometer" }],
+        optionalServices: [SERVICE_UUID]
+      });
+
+      device.addEventListener("gattserverdisconnected", () => {
+        clearConnection();
+        setMessage("Pico W disconnected. You can connect again.");
+      });
+
+      setMessage("Connecting to Pico W…");
+      server = await device.gatt.connect();
+
+      setMessage("Discovering speedometer service…");
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      txCharacteristic = await service.getCharacteristic(TX_UUID);
+      rxCharacteristic = await service.getCharacteristic(RX_UUID);
+
+      txCharacteristic.addEventListener("characteristicvaluechanged", handleNotification);
+      await txCharacteristic.startNotifications();
+
+      setConnected(true);
+      setMessage("Connected. Waiting for the next speedometer update…", "good");
+    } catch (error) {
+      if (device && device.gatt && device.gatt.connected) {
+        device.gatt.disconnect();
+      }
+      clearConnection();
+      if (error && error.name === "NotFoundError") {
+        setMessage("No device selected. Try Connect again and choose BikeSpeedometer.", "error");
+      } else {
+        setMessage(`${error.name || "Error"}: ${error.message || error}`, "error");
+      }
+    } finally {
+      $("connectBtn").disabled = !!(device && device.gatt && device.gatt.connected);
+    }
+  }
+
+  async function applyCircumference() {
+    if (!rxCharacteristic) return;
+    const value = Number($("circumference").value);
+    if (!Number.isFinite(value) || value < 0.5 || value > 4.0) {
+      setMessage("Enter a circumference between 0.5 and 4.0 metres.", "error");
+      return;
+    }
+
+    try {
+      const bytes = new ArrayBuffer(4);
+      new DataView(bytes).setFloat32(0, value, true);
+      await rxCharacteristic.writeValue(bytes);
+      setMessage(`Wheel circumference sent: ${value.toFixed(3)} m.`, "good");
+    } catch (error) {
+      setMessage(`Could not update circumference: ${error.message || error}`, "error");
+    }
+  }
+
+  async function resetDistance() {
+    if (!rxCharacteristic) return;
+    try {
+      await rxCharacteristic.writeValue(new TextEncoder().encode("R"));
+      setMessage("Distance reset command sent to the Pico W.", "good");
+    } catch (error) {
+      setMessage(`Could not reset distance: ${error.message || error}`, "error");
+    }
+  }
+
+  $("connectBtn").addEventListener("click", connect);
+  $("disconnectBtn").addEventListener("click", disconnect);
+  $("applyBtn").addEventListener("click", applyCircumference);
+  $("resetBtn").addEventListener("click", resetDistance);
+
+  if (!window.isSecureContext) {
+    setMessage("Web Bluetooth needs a secure context. Open this page from localhost or a trusted HTTPS site.", "error");
+    $("connectBtn").disabled = true;
+  } else if (!("bluetooth" in navigator)) {
+    setMessage("This browser does not expose Web Bluetooth. Use an up-to-date Microsoft Edge window.", "error");
+    $("connectBtn").disabled = true;
+  }
+})();
+</script>
+</body>
+</html>
